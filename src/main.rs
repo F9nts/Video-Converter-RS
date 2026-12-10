@@ -1,9 +1,3 @@
-//! Video Converter — GTK 4 + Rust.
-//!
-//! Converts a clip to vertical video with FFmpeg, then (optionally) adds
-//! subtitles with Whisper via the `whisper_srt.py` helper (not converted;
-//! it stays a Python script).
-
 use std::cell::RefCell;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -25,8 +19,6 @@ use video_converter::*;
 
 const APP_ID: &str = "org.local.VideoConverter";
 const WINDOW_TITLE: &str = "Video Converter";
-
-// --- app state ---------------------------------------------------------------
 
 type SharedChild = Arc<Mutex<Child>>;
 type AppState = Rc<RefCell<State>>;
@@ -72,8 +64,6 @@ enum ProcMsg {
     SpawnError(String),
 }
 
-// --- small helpers -------------------------------------------------------------
-
 fn os_str(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
@@ -93,7 +83,6 @@ fn log(state: &AppState, text: &str) {
     }
     buffer.insert(&mut end, text);
     buffer.insert(&mut end, "\n");
-    // Keep the newest output in view.
     let mark = buffer.create_mark(None, &end, false);
     view.scroll_mark_onscreen(&mark);
     buffer.delete_mark(&mark);
@@ -127,8 +116,6 @@ fn open_dir(path: &Path) {
         eprintln!("could not open {}: {e}", target.display());
     }
 }
-
-// --- progress bar ----------------------------------------------------------------
 
 fn set_busy(state: &AppState, busy: bool) {
     let (pbar, convert, subs, cancel, src_ready, subs_ready) = {
@@ -186,8 +173,6 @@ fn stop_pulse(state: &AppState) {
     }
 }
 
-// --- settings -------------------------------------------------------------------
-
 fn on_setting_changed(state: &AppState) {
     let w = state.borrow().widgets.clone();
 
@@ -237,8 +222,6 @@ fn update_preview(state: &AppState) {
     );
     s.widgets.preview.set_text(&text);
 }
-
-// --- output streaming ------------------------------------------------------------
 
 fn forward_stream<R>(mut reader: R, tx: Sender<ProcMsg>)
 where
@@ -425,8 +408,6 @@ fn proc_finished(state: &AppState, ok: bool, code: i32) {
     }
 }
 
-// --- pipeline ---------------------------------------------------------------------
-
 fn on_convert(state: &AppState) {
     if state.borrow().busy {
         return;
@@ -502,8 +483,6 @@ fn on_cancel(state: &AppState) {
     }
     set_busy(state, false);
 }
-
-// --- file picking --------------------------------------------------------------------
 
 fn choose_input_path(state: &AppState, path: PathBuf) {
     let (out_dir, busy) = {
@@ -634,8 +613,6 @@ fn on_browse_files(state: &AppState) {
     open_dir(&target);
 }
 
-// --- UI construction ------------------------------------------------------------------
-
 fn mk_drop_down(items: &[String], active: usize) -> DropDown {
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     let dd = DropDown::from_strings(&refs);
@@ -696,7 +673,6 @@ fn build_ui(app: &Application) {
     pick_row.append(&spacer());
     root.append(&pick_row);
 
-    // --- output dir ---
     let out_title = Label::new(Some("Output folder"));
     out_title.set_xalign(0.0);
     root.append(&out_title);
@@ -715,7 +691,6 @@ fn build_ui(app: &Application) {
     dir_row.append(&spacer());
     root.append(&dir_row);
 
-    // --- settings grid ---
     let form = Grid::new();
     form.set_column_spacing(12);
     form.set_row_spacing(10);
@@ -724,7 +699,6 @@ fn build_ui(app: &Application) {
 
     let settings = Settings::default();
 
-    // Resolution
     let res_drop = {
         let items: Vec<String> = RESOLUTIONS.iter().map(|r| r.label.to_string()).collect();
         mk_drop_down(&items, settings.resolution)
@@ -734,7 +708,6 @@ fn build_ui(app: &Application) {
     form.attach(&res_label, 0, 0, 1, 1);
     form.attach(&res_drop, 1, 0, 1, 1);
 
-    // Encoder
     let preset_items: Vec<String> = X264_PRESETS.iter().map(|s| s.to_string()).collect();
     let preset_active = X264_PRESETS
         .iter()
@@ -760,7 +733,6 @@ fn build_ui(app: &Application) {
     form.attach(&enc_label, 0, 1, 1, 1);
     form.attach(&enc_row, 1, 1, 1, 1);
 
-    // Audio
     let audio_items: Vec<String> = AUDIO_BITRATES.iter().map(|s| s.to_string()).collect();
     let audio_active = AUDIO_BITRATES
         .iter()
@@ -772,7 +744,6 @@ fn build_ui(app: &Application) {
     form.attach(&audio_label, 0, 2, 1, 1);
     form.attach(&audio_drop, 1, 2, 1, 1);
 
-    // Backdrop
     let back_items: Vec<String> = BACKDROPS.iter().map(|s| s.to_string()).collect();
     let back_drop = mk_drop_down(&back_items, settings.backdrop);
     let sigma_spin = SpinButton::with_range(0.0, 100.0, 2.0);
@@ -795,7 +766,6 @@ fn build_ui(app: &Application) {
     preview.add_css_class("dim-label");
     root.append(&preview);
 
-    // --- actions ---
     let actions = GtkBox::new(Orientation::Horizontal, 8);
     let convert_btn = Button::with_label("1. Convert that shit");
     convert_btn.set_sensitive(false);
@@ -810,7 +780,6 @@ fn build_ui(app: &Application) {
     root.append(&actions);
     window.set_default_widget(Some(&convert_btn));
 
-    // --- progress / status / log ---
     let pbar = ProgressBar::new();
     root.append(&pbar);
 
@@ -863,11 +832,9 @@ fn build_ui(app: &Application) {
         widgets,
     }));
 
-    // Sync app settings from widgets, then refresh dependent UI.
     on_setting_changed(&state);
     sync_backdrop_widgets(&state);
 
-    // --- callbacks ---
     {
         let s = state.clone();
         let w = window.clone();
