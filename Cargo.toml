@@ -1,0 +1,17 @@
+[package]
+name = "video-converter"
+version = "1.0.0"
+edition = "2021"
+license = "GPLv3"
+description = "Convert a video and add subtitles"
+
+[lib]
+name = "video_converter"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vertical_video"
+path = "src/main.rs"
+
+[dependencies]
+gtk4 = { version = "0.11", features = ["v4_10"] }
