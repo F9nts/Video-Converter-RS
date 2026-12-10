@@ -1,13 +1,5 @@
-//! Pure logic for the Video Converter app: option tables, FFmpeg filter
-//! graphs and argv construction, output paths, Whisper helper discovery,
-//! progress parsing and duration probing. The GTK UI in `main.rs` is a thin
-//! layer on top of this; the smoke test in `tests/smoke.rs` checks the same
-//! filter graphs and argv against real FFmpeg.
-
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-// --- shared option tables ---------------------------------------------------
 
 pub struct Resolution {
     pub label: &'static str,
@@ -75,8 +67,6 @@ pub static VIDEO_EXTS: &[&str] = &[
     "mp4", "mov", "mkv", "webm", "avi", "m4v", "mpg", "mpeg", "wmv",
 ];
 
-// --- settings ---------------------------------------------------------------
-
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub resolution: usize,
@@ -101,13 +91,11 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// "WxH" of the chosen resolution.
     pub fn size(&self) -> String {
         let r = &RESOLUTIONS[self.resolution];
         format!("{}x{}", r.w, r.h)
     }
 
-    /// First word of the backdrop label: blur / solid / cover / contain.
     pub fn backdrop_name(&self) -> &str {
         BACKDROPS[self.backdrop].split(' ').next().unwrap_or("blur")
     }
@@ -125,10 +113,6 @@ impl Settings {
     }
 }
 
-// --- filter graphs ------------------------------------------------------------
-
-/// Build the FFmpeg `-filter_complex` graph for a WxH output.
-/// Backdrop: "blur", "solid", "cover" or "contain"; sigma: blur strength.
 pub fn build_filter(w: i32, h: i32, backdrop: &str, sigma: i32) -> String {
     let fg = format!("[0:v]scale={w}:-2:force_original_aspect_ratio=decrease[fg]");
 
@@ -155,13 +139,10 @@ pub fn build_filter(w: i32, h: i32, backdrop: &str, sigma: i32) -> String {
     }
 }
 
-// --- ffmpeg argv --------------------------------------------------------------
-
 fn os_str(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
-/// Full FFmpeg argv (without the leading program name) for src -> dst.
 pub fn ffmpeg_command(src: &Path, dst: &Path, settings: &Settings) -> Vec<String> {
     let backdrop = settings.backdrop_name();
     let vf = build_filter(
@@ -208,7 +189,6 @@ pub fn ffmpeg_command(src: &Path, dst: &Path, settings: &Settings) -> Vec<String
     cmd
 }
 
-/// `<name>_vertical.mp4` inside `out_dir`.
 pub fn output_path_for(src: &Path, out_dir: &Path) -> PathBuf {
     let stem = src
         .file_stem()
@@ -217,7 +197,6 @@ pub fn output_path_for(src: &Path, out_dir: &Path) -> PathBuf {
     out_dir.join(format!("{stem}_vertical.mp4"))
 }
 
-/// `<name>_vertical.srt` next to `<name>_vertical.mp4`.
 pub fn srt_path_for(out_path: &Path) -> PathBuf {
     let stem = out_path
         .file_stem()
@@ -226,8 +205,6 @@ pub fn srt_path_for(out_path: &Path) -> PathBuf {
     let dir = out_path.parent().map(Path::to_path_buf).unwrap_or_default();
     dir.join(format!("{stem}.srt"))
 }
-
-// --- whisper helper discovery ---------------------------------------------------
 
 fn env_or(name: &str, fallback: String) -> String {
     match std::env::var(name) {
@@ -250,7 +227,6 @@ pub fn projects_dir() -> PathBuf {
 }
 
 pub fn find_executable(name: &str) -> Option<PathBuf> {
-    // An explicit path (contains a separator) is checked directly.
     let p = Path::new(name);
     if p.components().count() > 1 {
         return if p.exists() {
@@ -269,8 +245,6 @@ pub fn find_executable(name: &str) -> Option<PathBuf> {
     None
 }
 
-/// The interpreter that runs whisper_srt.py: `$VIDEO_CONVERTER_WHISPER_PYTHON`,
-/// then ~/whisper-env/bin/python{,3}, then python3/python on PATH.
 pub fn whisper_python() -> PathBuf {
     if let Ok(env) = std::env::var("VIDEO_CONVERTER_WHISPER_PYTHON") {
         if !env.is_empty() {
@@ -296,10 +270,6 @@ pub fn whisper_python() -> PathBuf {
     candidates[0].clone()
 }
 
-/// The whisper_srt.py helper: `$VIDEO_CONVERTER_WHISPER_SCRIPT`, then
-/// `whisper_srt.py` next to the executable, then `~/whisper_srt.py`, then
-/// the source checkout's copy. Returns the first existing match, or the
-/// first candidate if none exist.
 pub fn whisper_script() -> PathBuf {
     if let Ok(env) = std::env::var("VIDEO_CONVERTER_WHISPER_SCRIPT") {
         if !env.is_empty() {
@@ -336,7 +306,6 @@ pub fn whisper_model() -> String {
     )
 }
 
-/// Arguments passed to whisper_srt.py: `IN.mp4 OUT.srt --model MODEL`.
 pub fn whisper_command(video: &Path, srt: &Path) -> Vec<String> {
     vec![
         os_str(video),
@@ -346,9 +315,6 @@ pub fn whisper_command(video: &Path, srt: &Path) -> Vec<String> {
     ]
 }
 
-// --- probing & progress ---------------------------------------------------------
-
-/// Duration of `path` in seconds, or 0.0 if ffprobe can't say.
 pub fn probe_duration(path: &Path) -> f64 {
     let output = Command::new("ffprobe")
         .args([
@@ -370,7 +336,6 @@ pub fn probe_duration(path: &Path) -> f64 {
     }
 }
 
-/// Parse `time=HH:MM:SS.xx` from an FFmpeg progress line into seconds.
 pub fn parse_ffmpeg_time(line: &str) -> Option<f64> {
     let pos = line.find("time=")?;
     let rest = &line[pos + 5..];
@@ -382,7 +347,6 @@ pub fn parse_ffmpeg_time(line: &str) -> Option<f64> {
     Some((h * 3600 + m * 60) as f64 + s)
 }
 
-/// Clamp a progress fraction into 0..=100 like the original percentage bar.
 pub fn progress_percent(t_seconds: f64, duration: f64) -> i32 {
     if duration <= 0.0 {
         return 0;
@@ -390,8 +354,6 @@ pub fn progress_percent(t_seconds: f64, duration: f64) -> i32 {
     let pct = (t_seconds / duration * 100.0) as i32;
     pct.clamp(0, 100)
 }
-
-// --- unit tests ------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {
@@ -455,7 +417,7 @@ mod tests {
             joined.starts_with("-hide_banner -nostdin -y -i in.mp4 -filter_complex "),
             "{joined}"
         );
-        assert!(!joined.contains("-map"), "{joined}"); // blur relies on automatic mapping
+        assert!(!joined.contains("-map"), "{joined}");
         for part in [
             "-c:v libx264",
             "-preset medium",
@@ -467,7 +429,6 @@ mod tests {
         ] {
             assert!(joined.contains(part), "missing {part} in {joined}");
         }
-        // blur output size comes from the filter; resolution 0 = 1080x1920
         let vf_pos = cmd.iter().position(|a| a == "-filter_complex").unwrap();
         assert!(
             cmd[vf_pos + 1].contains("scale=1080:1920"),
@@ -484,7 +445,7 @@ mod tests {
                 .position(|b| b.starts_with("cover"))
                 .unwrap(),
             audio: "none (copy)".to_string(),
-            resolution: 4, // 1920x1080
+            resolution: 4, 
             ..Default::default()
         };
         let cmd = ffmpeg_command(Path::new("a.mkv"), Path::new("b.mp4"), &s);
