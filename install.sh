@@ -34,7 +34,7 @@ if [ ! -f "$SRC_HELPER" ]; then
     exit 1
 fi
 
-echo "Installing Video Converter (GTK)"
+echo "Installing Video Converter"
 
 say "creating $APPDIR"
 mkdir -p "$APPDIR"
@@ -56,7 +56,7 @@ cat > "$DESKTOP_FILE" <<EOF
 Type=Application
 Name=Video Converter
 GenericName=Video Converter
-Comment=Convert a clip to vertical video and add subtitles
+Comment=Convert some bs to vertical video
 Exec=$LAUNCHER
 Icon=video-x-generic
 Terminal=false
