@@ -2,7 +2,7 @@
 name = "video-converter"
 version = "1.0.0"
 edition = "2021"
-license = "GPLv3"
+license = "LicenseRef-MITNC-1.0"
 description = "Convert a video and add subtitles"
 
 [lib]
